@@ -343,12 +343,25 @@
       els.perM2.hidden = true;
     }
 
+    const matEl = $('#matTotal');
+    const laborEl = $('#laborTotal');
+    const matPctEl = $('#matPct');
+    const laborPctEl = $('#laborPct');
+    if (matEl) matEl.textContent = rp(c.matTotal);
+    if (laborEl) laborEl.textContent = rp(c.laborTotal);
+    if (matPctEl && laborPctEl) {
+      if (c.subtotal > 0) {
+        const mPct = Math.round((c.matTotal / c.subtotal) * 100);
+        matPctEl.textContent = mPct + '%';
+        laborPctEl.textContent = (100 - mPct) + '%';
+      } else {
+        matPctEl.textContent = '';
+        laborPctEl.textContent = '';
+      }
+    }
+
     const row = (label, val, cls = '', maskable = false) => `<div class="recap-row ${cls}"><span title="${esc(label)}">${esc(label)}</span><span>${maskable ? showVal(val) : rp(val)}</span></div>`;
     let html = p.sections.map((s, i) => row(`${letter(i)}. ${s.name || 'Tanpa nama'}`, c.secs[i])).join('');
-    if (c.laborTotal > 0 && c.matTotal > 0) {
-      html += row('Subtotal material / bahan', c.matTotal);
-      html += row('Subtotal upah tukang', c.laborTotal);
-    }
     html += row('Total pekerjaan', c.subtotal, 'strong', true);
     if (num(p.contingency)) html += row(`Tak terduga (${num(p.contingency)}%)`, c.cont);
     if (num(p.profit)) html += row(`Jasa kontraktor (${num(p.profit)}%)`, c.profit);
