@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ER•AB — Estimasi Rencana Anggaran Biaya</title>
-  <meta name="description" content="Buat Rencana Anggaran Biaya (RAB) bangun rumah atau renovasi dengan mudah. Gratis, tanpa daftar, tersimpan otomatis.">
+  <meta name="description" content="Buat Rencana Anggaran Biaya (RAB) untuk berbagai proyek — rumah, renovasi, kebun, dekorasi, hingga kebutuhan lainnya. Gratis, tanpa daftar, tersimpan otomatis.">
   <meta property="og:title" content="ER•AB — Estimasi Rencana Anggaran Biaya">
-  <meta property="og:description" content="Hitung perkiraan biaya bangun rumah, renovasi, tambah ruangan, pagar, dan kanopi dengan mudah. Gratis, tanpa login, siap cetak PDF & Excel.">
+  <meta property="og:description" content="Hitung perkiraan biaya proyek rumah, renovasi, kebun, dekorasi, dan lainnya dengan mudah. Gratis, tanpa login, siap cetak PDF & Excel.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://er-ab.jproject.id/">
   <meta property="og:image" content="https://er-ab.jproject.id/assets/banner.png">
@@ -47,8 +47,8 @@
             <button type="button" class="proj-opt" role="menuitem" id="btnMaster">
               <span class="more-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>
               <span class="proj-opt-main">
-                <span class="proj-opt-name">Master Harga Bahan &amp; Upah</span>
-                <span class="proj-opt-meta">Atur harga lokal material & upah</span>
+                <span class="proj-opt-name">Master Harga Bahan &amp; Jasa</span>
+                <span class="proj-opt-meta">Atur daftar harga lokal item &amp; jasa</span>
               </span>
             </button>
             <button type="button" class="proj-opt" role="menuitem" id="btnMenuTour">
@@ -85,7 +85,7 @@
         <div class="card-body">
           <div class="form-grid">
             <label class="field span-2">Nama proyek
-              <input data-field="name" placeholder="mis. Bangun Rumah Pak Budi" autocomplete="off">
+              <input data-field="name" placeholder="mis. Pembuatan Kebun, Dekorasi, atau Renovasi" autocomplete="off">
             </label>
             <label class="field">Nama pemilik
               <input data-field="owner" placeholder="mis. Budi Santoso" autocomplete="name">
@@ -96,7 +96,7 @@
             <label class="field">Tanggal
               <input data-field="date" type="date">
             </label>
-            <label class="field">Luas bangunan (m²)
+            <label class="field">Luas area (m²)
               <input data-field="area" data-calc type="text" inputmode="decimal" placeholder="mis. 45 atau 6*7.5" autocomplete="off">
               <span class="hint">Opsional — untuk melihat biaya per m²</span>
             </label>
@@ -136,14 +136,10 @@
           <span class="card-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
         </button>
         <div class="card-body">
-          <div class="form-grid cols-3">
+          <div class="form-grid">
             <label class="field">Biaya tak terduga (%)
               <span class="hint">Cadangan jika harga naik / ada tambahan</span>
               <input data-field="contingency" data-calc type="text" inputmode="decimal" placeholder="0" autocomplete="off">
-            </label>
-            <label class="field">Jasa kontraktor (%)
-              <span class="hint">Jika memakai pemborong</span>
-              <input data-field="profit" data-calc type="text" inputmode="decimal" placeholder="0" autocomplete="off">
             </label>
             <label class="field">PPN / Pajak (%)
               <span class="hint">Biasanya 11% jika ada faktur</span>
@@ -166,13 +162,24 @@
         <p class="grand" id="grandTotal">Rp 0</p>
         <p class="muted small" id="rounded"></p>
         <p class="per-m2" id="perM2" hidden></p>
+        <div class="paid-progress" id="paidProgress" hidden>
+          <div class="paid-head">
+            <span>Sudah dibeli / dibayar</span>
+            <strong id="paidCount">0/0 item</strong>
+          </div>
+          <div class="paid-track" aria-hidden="true"><div class="paid-fill" id="paidFill"></div></div>
+          <div class="paid-meta">
+            <span id="paidAmount">Rp 0</span>
+            <span id="paidRemain">Sisa: Rp 0</span>
+          </div>
+        </div>
         <div class="summary-split">
           <div class="split-box split-mat">
-            <span class="split-label">Total Material <small id="matPct"></small></span>
+            <span class="split-label">Material / Item <small id="matPct"></small></span>
             <strong id="matTotal">Rp 0</strong>
           </div>
           <div class="split-box split-labor">
-            <span class="split-label">Upah Tukang <small id="laborPct"></small></span>
+            <span class="split-label">Upah / Jasa <small id="laborPct"></small></span>
             <strong id="laborTotal">Rp 0</strong>
           </div>
         </div>
@@ -217,8 +224,8 @@
     <form method="dialog" id="masterForm">
       <div class="gen-head">
         <div>
-          <h2 id="masterTitle">Master Harga Bahan &amp; Upah</h2>
-          <p class="muted">Sesuaikan dengan harga toko &amp; tukang di daerah Anda. Otomatis dipakai saat <b>Generate Otomatis</b>.</p>
+          <h2 id="masterTitle">Master Harga Bahan &amp; Jasa</h2>
+          <p class="muted">Sesuaikan dengan harga pasar &amp; jasa di daerah Anda. Dipakai saat memilih item atau <b>Generate Otomatis</b>.</p>
         </div>
         <button type="button" class="link" id="btnResetMaster">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -239,7 +246,7 @@
       <h2 id="newTitle">Buat RAB Baru</h2>
       <p class="muted">Masukkan nama proyek untuk memulai RAB kosong.</p>
       <label class="field">Nama proyek
-        <input name="name" placeholder="mis. Rumah Pak Budi" autocomplete="off">
+        <input name="name" placeholder="mis. Pembuatan Kebun Belakang" autocomplete="off">
       </label>
       <div class="dialog-actions">
         <button type="submit" value="cancel" class="btn" formnovalidate>Batal</button>
@@ -478,17 +485,17 @@
         <img src="assets/logo-text.png" alt="ER•AB — Estimasi Rencana Anggaran Biaya" class="welcome-logo">
         <span class="welcome-badge">Gratis · Tanpa Login</span>
       </div>
-      <img src="assets/banner.png" alt="Ilustrasi perencanaan RAB rumah ER•AB" class="welcome-hero">
+      <img src="assets/banner.png" alt="Ilustrasi perencanaan RAB ER•AB" class="welcome-hero">
     </div>
     <div class="welcome-body">
       <h2 id="welcomeTitle">Buat RAB Proyek Lebih Mudah &amp; Cepat</h2>
-      <p class="muted"><strong>ER•AB</strong> (<em>Estimasi Rencana Anggaran Biaya</em>) membantu Anda menghitung perkiraan biaya <strong>bangun rumah, renovasi, tambah ruangan, pagar, hingga kanopi</strong> secara rapi tanpa ribet rumus spreadsheet.</p>
+      <p class="muted"><strong>ER•AB</strong> (<em>Estimasi Rencana Anggaran Biaya</em>) membantu Anda menghitung perkiraan biaya berbagai proyek — mulai dari <strong>bangun rumah, renovasi, pembuatan kebun, dekorasi, hingga kebutuhan lainnya</strong> — secara rapi tanpa ribet rumus spreadsheet.</p>
       <ul class="welcome-features">
         <li>
           <span class="wf-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span>
           <div>
             <strong>Generate Rincian Otomatis</strong>
-            <small>Cukup masukkan ukuran proyek, rincian pekerjaan langsung terbentuk (borongan penuh atau pisah upah tukang).</small>
+            <small>Tersedia template otomatis untuk proyek konstruksi &amp; renovasi (borongan penuh atau pisah upah/jasa).</small>
           </div>
         </li>
         <li>

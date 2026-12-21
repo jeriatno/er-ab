@@ -109,7 +109,6 @@
       date: '',
       area: '',
       contingency: 0,
-      profit: 0,
       tax: 0,
       sections: [],
       updatedAt: Date.now(),
@@ -126,14 +125,13 @@
       date: str(p.date),
       area: str(p.area),
       contingency: num(p.contingency),
-      profit: num(p.profit),
       tax: num(p.tax),
       sections: (Array.isArray(p.sections) ? p.sections : []).map((s) => ({
         id: uid(),
         name: str(s.name),
         collapsed: !!s.collapsed,
         items: (Array.isArray(s.items) ? s.items : []).map((it) => ({
-          id: uid(), desc: str(it.desc), vol: str(it.vol), unit: str(it.unit), price: num(it.price) + num(it.labor),
+          id: uid(), desc: str(it.desc), vol: str(it.vol), unit: str(it.unit), price: num(it.price) + num(it.labor), done: !!it.done,
         })),
       })),
       updatedAt: Date.now(),
@@ -201,7 +199,7 @@
 
   // ---------- Perhitungan ----------
   const itemTotal = (it) => num(it.vol) * num(it.price);
-  const isLaborItem = (it) => /\b(upah|tukang|kenek|mandor|ongkos|tenaga kerja)\b/i.test(String(it.desc || '')) || String(it.unit || '').trim().toLowerCase() === 'org/hari';
+  const isLaborItem = (it) => /\b(upah|tukang|kenek|mandor|ongkos|tenaga kerja|jasa)\b/i.test(String(it.desc || '')) || String(it.unit || '').trim().toLowerCase() === 'org/hari';
 
   function calc(p) {
     let matTotal = 0;
@@ -214,11 +212,10 @@
     }, 0));
     const subtotal = secs.reduce((a, b) => a + b, 0);
     const cont = subtotal * num(p.contingency) / 100;
-    const profit = subtotal * num(p.profit) / 100;
-    const base = subtotal + cont + profit;
+    const base = subtotal + cont;
     const tax = base * num(p.tax) / 100;
     const total = base + tax;
-    return { secs, matTotal, laborTotal, subtotal, cont, profit, tax, total, rounded: Math.ceil(total / 1000) * 1000 };
+    return { secs, matTotal, laborTotal, subtotal, cont, tax, total, rounded: Math.ceil(total / 1000) * 1000 };
   }
 
   // ---------- Render ----------
@@ -230,9 +227,13 @@
   };
 
   function itemHTML(it) {
-    return `<div class="item${isLaborItem(it) ? ' is-labor' : ''}" data-iid="${it.id}">
+    const cls = ['item'];
+    if (isLaborItem(it)) cls.push('is-labor');
+    if (it.done) cls.push('is-done');
+    return `<div class="${cls.join(' ')}" data-iid="${it.id}">
       <button type="button" class="icon-btn drag-handle" data-drag="item" title="Geser untuk atur urutan" aria-label="Geser untuk atur urutan">${ICON.grip}</button>
-      <label class="cell c-desc"><span class="cell-label">Uraian pekerjaan</span><input data-ifield="desc" list="masterItemList" value="${esc(it.desc)}" placeholder="mis. Pasang keramik lantai atau pilih dari master" aria-label="Uraian pekerjaan" autocomplete="off"></label>
+      <label class="cell c-check" title="Tandai sudah dibeli / dibayarkan"><input type="checkbox" data-ifield="done"${it.done ? ' checked' : ''} aria-label="Tandai sudah dibeli atau dibayarkan"></label>
+      <label class="cell c-desc"><span class="cell-label">Uraian pekerjaan</span><input data-ifield="desc" list="masterItemList" value="${esc(it.desc)}" placeholder="mis. Bibit tanaman, dekorasi, atau pilih dari master" aria-label="Uraian pekerjaan" autocomplete="off"></label>
       <label class="cell c-vol"><span class="cell-label">Volume</span><input data-ifield="vol" inputmode="decimal" value="${esc(it.vol)}" placeholder="0" aria-label="Volume" autocomplete="off"></label>
       <label class="cell c-unit"><span class="cell-label">Satuan</span><input data-ifield="unit" list="unitList" value="${esc(it.unit)}" placeholder="m²" aria-label="Satuan" autocomplete="off"></label>
       <label class="cell c-price"><span class="cell-label">Harga satuan (Rp)</span><input data-ifield="price" inputmode="numeric" value="${it.price ? fmt(it.price) : ''}" placeholder="0" aria-label="Harga satuan dalam rupiah" autocomplete="off"></label>
@@ -245,14 +246,14 @@
     return `<article class="card sec${s.collapsed ? ' collapsed' : ''}" data-sid="${s.id}">
       <div class="sec-top">
         <span class="sec-letter" aria-hidden="true">${letter(i)}</span>
-        <input class="sec-name" data-sfield="name" value="${esc(s.name)}" placeholder="Nama kelompok, mis. Pekerjaan Atap" aria-label="Nama kelompok pekerjaan" autocomplete="off">
+        <input class="sec-name" data-sfield="name" value="${esc(s.name)}" placeholder="Nama kelompok, mis. Persiapan, Material, Dekorasi" aria-label="Nama kelompok pekerjaan" autocomplete="off">
         <span class="sec-count">${s.items.length} item</span>
         <span class="sec-total" data-sectotal>Rp 0</span>
         <button type="button" class="icon-btn" data-act="toggle" aria-expanded="${!s.collapsed}" title="Buka / tutup" aria-label="Buka atau tutup kelompok">${ICON.chevron}</button>
         <button type="button" class="icon-btn danger" data-act="del-section" title="Hapus kelompok" aria-label="Hapus kelompok">${ICON.trash}</button>
       </div>
       <div class="sec-body">
-        <div class="item-head" aria-hidden="true"><span></span><span>Uraian pekerjaan</span><span>Volume</span><span>Satuan</span><span>Harga satuan (Rp)</span><span class="r">Jumlah</span><span></span></div>
+        <div class="item-head" aria-hidden="true"><span></span><span title="Sudah dibeli / dibayarkan">✓</span><span>Uraian pekerjaan</span><span>Volume</span><span>Satuan</span><span>Harga satuan (Rp)</span><span class="r">Jumlah</span><span></span></div>
         <div class="items">${s.items.map(itemHTML).join('')}</div>
         <button type="button" class="btn btn-ghost add-item" data-act="add-item">+ Tambah item</button>
       </div>
@@ -297,7 +298,7 @@
     document.querySelectorAll('[data-field]').forEach((el) => {
       const f = el.dataset.field;
       const v = p[f];
-      el.value = (['contingency', 'profit', 'tax'].includes(f) && !num(v)) ? '' : (v ?? '');
+      el.value = (['contingency', 'tax'].includes(f) && !num(v)) ? '' : (v ?? '');
     });
   }
 
@@ -312,12 +313,22 @@
     const p = cur();
     const c = calc(p);
 
+    let totalItems = 0;
+    let doneCount = 0;
+    let doneTotal = 0;
+
     p.sections.forEach((s, i) => {
       const secEl = els.sections.querySelector(`[data-sid="${s.id}"]`);
+      const secDone = s.items.filter((it) => it.done).length;
+      totalItems += s.items.length;
+      doneCount += secDone;
+      s.items.forEach((it) => { if (it.done) doneTotal += itemTotal(it); });
       if (!secEl) return;
       secEl.querySelector('[data-sectotal]').textContent = rp(c.secs[i]);
       secEl.querySelector('.sec-letter').textContent = letter(i);
-      secEl.querySelector('.sec-count').textContent = s.items.length + ' item';
+      secEl.querySelector('.sec-count').textContent = secDone > 0
+        ? `${secDone}/${s.items.length} selesai`
+        : `${s.items.length} item`;
       s.items.forEach((it) => {
         const out = secEl.querySelector(`[data-iid="${it.id}"] [data-itotal]`);
         if (out) out.textContent = rp(itemTotal(it));
@@ -338,9 +349,24 @@
     const area = num(p.area);
     if (area > 0 && c.total > 0) {
       els.perM2.hidden = false;
-      els.perM2.textContent = `≈ ${rp(c.total / area)} per m² bangunan`;
+      els.perM2.textContent = `≈ ${rp(c.total / area)} per m²`;
     } else {
       els.perM2.hidden = true;
+    }
+
+    const paidBox = $('#paidProgress');
+    if (paidBox) {
+      if (doneCount > 0 && totalItems > 0) {
+        const pct = c.subtotal > 0 ? Math.min(100, Math.round((doneTotal / c.subtotal) * 100)) : Math.round((doneCount / totalItems) * 100);
+        const remain = Math.max(0, c.subtotal - doneTotal);
+        paidBox.hidden = false;
+        $('#paidCount').textContent = `${doneCount}/${totalItems} item`;
+        $('#paidFill').style.width = pct + '%';
+        $('#paidAmount').textContent = showVal(doneTotal);
+        $('#paidRemain').textContent = 'Sisa: ' + showVal(remain);
+      } else {
+        paidBox.hidden = true;
+      }
     }
 
     const matEl = $('#matTotal');
@@ -364,7 +390,6 @@
     let html = p.sections.map((s, i) => row(`${letter(i)}. ${s.name || 'Tanpa nama'}`, c.secs[i])).join('');
     html += row('Total pekerjaan', c.subtotal, 'strong', true);
     if (num(p.contingency)) html += row(`Tak terduga (${num(p.contingency)}%)`, c.cont);
-    if (num(p.profit)) html += row(`Jasa kontraktor (${num(p.profit)}%)`, c.profit);
     if (num(p.tax)) html += row(`PPN / Pajak (${num(p.tax)}%)`, c.tax);
     if (c.total !== c.subtotal) html += row('Total anggaran', c.total, 'strong', true);
     els.recap.innerHTML = html;
@@ -431,7 +456,7 @@
       const str = cleanNum(res);
       t.value = str;
       if (p) {
-        p[f] = ['contingency', 'profit', 'tax'].includes(f) ? res : str;
+        p[f] = ['contingency', 'tax'].includes(f) ? res : str;
         renderTotals();
         save();
       }
@@ -462,7 +487,7 @@
     if (t.dataset.field) {
       const f = t.dataset.field;
       if (t.hasAttribute('data-calc')) t.value = t.value.replace(/[^\d.,+\-*/×÷xX:()\s]/g, '');
-      p[f] = ['contingency', 'profit', 'tax'].includes(f) ? num(t.value) : t.value;
+      p[f] = ['contingency', 'tax'].includes(f) ? num(t.value) : t.value;
       if (f === 'name') renderProjectSelect();
       renderTotals();
       save();
@@ -484,6 +509,7 @@
     } else if (t.dataset.ifield) {
       const it = s.items.find((x) => x.id === t.closest('[data-iid]').dataset.iid);
       const f = t.dataset.ifield;
+      if (f === 'done') return;
       if (f === 'price') it.price = moneyInput(t);
       else if (f === 'vol') { t.value = t.value.replace(/[^\d.,+\-*/×÷xX:()\s]/g, ''); it.vol = t.value; }
       else {
@@ -508,6 +534,22 @@
     save();
   });
 
+  // Checklist status sudah dibeli / dibayarkan
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || t.dataset.ifield !== 'done') return;
+    const p = cur();
+    const secEl = t.closest('[data-sid]');
+    const rowEl = t.closest('[data-iid]');
+    const s = p && secEl && p.sections.find((x) => x.id === secEl.dataset.sid);
+    const it = s && rowEl && s.items.find((x) => x.id === rowEl.dataset.iid);
+    if (!it) return;
+    it.done = t.checked;
+    rowEl.classList.toggle('is-done', it.done);
+    renderTotals();
+    save();
+  });
+
   // Hitung ekspresi matematika saat meninggalkan kolom
   document.addEventListener('focusout', (e) => { commitCalc(e.target); });
 
@@ -516,14 +558,14 @@
     const t = e.target;
     if (e.key !== 'Enter' || !(t instanceof HTMLInputElement)) return;
     if (commitCalc(t)) { e.preventDefault(); return; }
-    if (!t.dataset.ifield) return;
+    if (!t.dataset.ifield || t.type === 'checkbox') return;
     e.preventDefault();
     const row = t.closest('.item');
-    const inputs = [...row.querySelectorAll('input')];
+    const inputs = [...row.querySelectorAll('input:not([type="checkbox"])')];
     const idx = inputs.indexOf(t);
     if (idx < inputs.length - 1) { inputs[idx + 1].focus(); return; }
     const next = row.nextElementSibling;
-    if (next) next.querySelector('input').focus();
+    if (next) next.querySelector('input:not([type="checkbox"])').focus();
     else row.closest('.sec').querySelector('[data-act="add-item"]').click();
   });
 
@@ -632,10 +674,10 @@
         break;
 
       case 'add-item': {
-        const it = { id: uid(), desc: '', vol: '', unit: '', price: 0 };
+        const it = { id: uid(), desc: '', vol: '', unit: '', price: 0, done: false };
         s.items.push(it);
         secEl.querySelector('.items').insertAdjacentHTML('beforeend', itemHTML(it));
-        secEl.querySelector(`[data-iid="${it.id}"] input`).focus();
+        secEl.querySelector(`[data-iid="${it.id}"] input:not([type="checkbox"])`).focus();
         renderTotals();
         save();
         break;
@@ -666,7 +708,7 @@
 
   $('#btnAddSection').addEventListener('click', () => {
     const p = cur();
-    const s = { id: uid(), name: '', collapsed: false, items: [{ id: uid(), desc: '', vol: '', unit: '', price: 0 }] };
+    const s = { id: uid(), name: '', collapsed: false, items: [{ id: uid(), desc: '', vol: '', unit: '', price: 0, done: false }] };
     p.sections.push(s);
     renderSections();
     renderTotals();
@@ -2147,24 +2189,23 @@
 
     let rows = '';
     p.sections.forEach((s, i) => {
-      rows += `<tr style="background:#eef4fc;font-weight:bold;color:#032c69"><td align="center">${letter(i)}</td><td colspan="5">${esc(s.name || 'Tanpa nama')}</td></tr>`;
+      rows += `<tr style="background:#eef4fc;font-weight:bold;color:#032c69"><td align="center">${letter(i)}</td><td colspan="6">${esc(s.name || 'Tanpa nama')}</td></tr>`;
       s.items.forEach((it, j) => {
         const sub = Math.round(itemTotal(it));
-        const bg = isLaborItem(it) ? ' style="background:#fff8f3"' : '';
-        rows += `<tr${bg}><td align="center">${j + 1}</td><td>${esc(it.desc)}</td><td align="right" style="${vFmt}">${num(it.vol)}</td><td align="center">${esc(it.unit)}</td><td align="right" style="${nFmt}">${Math.round(num(it.price))}</td><td align="right" style="${nFmt}">${sub}</td></tr>`;
+        const bg = it.done ? ' style="background:#f0fdf4"' : (isLaborItem(it) ? ' style="background:#fff8f3"' : '');
+        rows += `<tr${bg}><td align="center">${j + 1}</td><td>${esc(it.desc)}</td><td align="right" style="${vFmt}">${num(it.vol)}</td><td align="center">${esc(it.unit)}</td><td align="right" style="${nFmt}">${Math.round(num(it.price))}</td><td align="right" style="${nFmt}">${sub}</td><td align="center">${it.done ? 'Sudah' : 'Belum'}</td></tr>`;
       });
-      rows += `<tr style="font-weight:bold;font-style:italic;background:#fafafa"><td></td><td colspan="4">Subtotal ${letter(i)}</td><td align="right" style="${nFmt}">${Math.round(c.secs[i])}</td></tr>`;
+      rows += `<tr style="font-weight:bold;font-style:italic;background:#fafafa"><td></td><td colspan="4">Subtotal ${letter(i)}</td><td align="right" style="${nFmt}">${Math.round(c.secs[i])}</td><td></td></tr>`;
     });
 
-    const rRow = (label, val, style = '') => `<tr style="${style}"><td colspan="5">${esc(label)}</td><td align="right" style="${nFmt}">${Math.round(val)}</td></tr>`;
+    const rRow = (label, val, style = '') => `<tr style="${style}"><td colspan="5">${esc(label)}</td><td align="right" style="${nFmt}">${Math.round(val)}</td><td></td></tr>`;
     let recap = p.sections.map((s, i) => rRow(`${letter(i)}. ${s.name || 'Tanpa nama'}`, c.secs[i])).join('');
     if (c.laborTotal > 0 && c.matTotal > 0) {
-      recap += rRow('Subtotal Material / Bahan', c.matTotal);
-      recap += rRow('Subtotal Upah Tukang', c.laborTotal, 'background:#fff8f3;color:#c2410c');
+      recap += rRow('Subtotal Material / Item', c.matTotal);
+      recap += rRow('Subtotal Upah / Jasa', c.laborTotal, 'background:#fff8f3;color:#c2410c');
     }
     recap += rRow('TOTAL PEKERJAAN', c.subtotal, 'font-weight:bold;background:#f5f7fa');
     if (num(p.contingency)) recap += rRow(`Biaya tak terduga (${num(p.contingency)}%)`, c.cont);
-    if (num(p.profit)) recap += rRow(`Jasa kontraktor (${num(p.profit)}%)`, c.profit);
     if (num(p.tax)) recap += rRow(`PPN / Pajak (${num(p.tax)}%)`, c.tax);
     recap += rRow('TOTAL ANGGARAN', c.total, 'font-weight:bold');
     recap += rRow('DIBULATKAN', c.rounded, 'font-weight:bold;background:#eef4fc;color:#032c69;font-size:12pt');
@@ -2181,7 +2222,7 @@
   <table style="border-bottom:3px solid #032c69;margin-bottom:10px">
     <tr>
       <td colspan="2" style="padding:8px 0;vertical-align:middle"><img src="${esc(logoUrl)}" height="42" alt="ER•AB"></td>
-      <td colspan="4" align="right" style="padding:8px 0;vertical-align:middle">
+      <td colspan="5" align="right" style="padding:8px 0;vertical-align:middle">
         <div style="font-size:15pt;font-weight:bold;color:#032c69">RENCANA ANGGARAN BIAYA (RAB)</div>
         <div style="font-size:11pt;font-weight:bold;color:#ff6a00">${esc(p.name || 'Proyek')}</div>
         <div style="font-size:9pt;color:#6b7280">ER•AB — er-ab.jproject.id</div>
@@ -2189,31 +2230,31 @@
     </tr>
   </table>
   <table style="margin-bottom:10px">
-    <tr><td style="width:120px"><b>Proyek</b></td><td colspan="5">: ${esc(p.name || '-')}</td></tr>
-    <tr><td><b>Pemilik</b></td><td colspan="5">: ${esc(p.owner || '-')}</td></tr>
-    <tr><td><b>Lokasi</b></td><td colspan="5">: ${esc(p.location || '-')}</td></tr>
-    <tr><td><b>Tanggal</b></td><td colspan="5">: ${esc(fmtDate(p.date))}</td></tr>
-    ${area > 0 ? `<tr><td><b>Luas bangunan</b></td><td colspan="5">: ${fmtVol(area)} m²</td></tr>` : ''}
+    <tr><td style="width:120px"><b>Proyek</b></td><td colspan="6">: ${esc(p.name || '-')}</td></tr>
+    <tr><td><b>Pemilik</b></td><td colspan="6">: ${esc(p.owner || '-')}</td></tr>
+    <tr><td><b>Lokasi</b></td><td colspan="6">: ${esc(p.location || '-')}</td></tr>
+    <tr><td><b>Tanggal</b></td><td colspan="6">: ${esc(fmtDate(p.date))}</td></tr>
+    ${area > 0 ? `<tr><td><b>Luas area</b></td><td colspan="6">: ${fmtVol(area)} m²</td></tr>` : ''}
   </table>
   <br>
   <table class="tbl">
-    <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Volume</th><th>Satuan</th><th>Harga Satuan (Rp)</th><th>Jumlah (Rp)</th></tr></thead>
+    <thead><tr><th>No</th><th>Uraian Pekerjaan</th><th>Volume</th><th>Satuan</th><th>Harga Satuan (Rp)</th><th>Jumlah (Rp)</th><th>Status</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
   <br>
   <table class="tbl">
-    <thead><tr><th colspan="6" align="left">REKAPITULASI</th></tr></thead>
+    <thead><tr><th colspan="7" align="left">REKAPITULASI</th></tr></thead>
     <tbody>
       ${recap}
-      <tr><td colspan="6" style="font-style:italic">Terbilang: <b>${esc(terbilang(c.rounded))}</b></td></tr>
-      ${area > 0 && c.total > 0 ? `<tr><td colspan="6">Biaya per m² bangunan: ± ${rp(c.total / area)}</td></tr>` : ''}
+      <tr><td colspan="7" style="font-style:italic">Terbilang: <b>${esc(terbilang(c.rounded))}</b></td></tr>
+      ${area > 0 && c.total > 0 ? `<tr><td colspan="7">Biaya per m²: ± ${rp(c.total / area)}</td></tr>` : ''}
     </tbody>
   </table>
   <br>
   <table>
-    <tr><td colspan="3" align="center">Dibuat oleh,</td><td colspan="3" align="center">Disetujui oleh,</td></tr>
-    <tr><td colspan="6" style="height:48px"></td></tr>
-    <tr><td colspan="3" align="center">(.................................)</td><td colspan="3" align="center">${esc(p.owner || '(.................................)')}</td></tr>
+    <tr><td colspan="3" align="center">Dibuat oleh,</td><td colspan="4" align="center">Disetujui oleh,</td></tr>
+    <tr><td colspan="7" style="height:48px"></td></tr>
+    <tr><td colspan="3" align="center">(.................................)</td><td colspan="4" align="center">${esc(p.owner || '(.................................)')}</td></tr>
   </table>
 </body></html>`;
 
@@ -2230,7 +2271,9 @@
     p.sections.forEach((s, i) => {
       rows += `<tr class="p-sec"><td class="c">${letter(i)}</td><td colspan="5">${esc(s.name || 'Tanpa nama')}</td></tr>`;
       s.items.forEach((it, j) => {
-        rows += `<tr${isLaborItem(it) ? ' class="p-labor"' : ''}><td class="c">${j + 1}</td><td>${esc(it.desc)}</td><td class="r">${fmtVol(it.vol)}</td><td class="c">${esc(it.unit)}</td><td class="r">${fmt(it.price)}</td><td class="r">${fmt(itemTotal(it))}</td></tr>`;
+        const cls = it.done ? ' class="p-done"' : (isLaborItem(it) ? ' class="p-labor"' : '');
+        const mark = it.done ? '<span class="p-check" title="Sudah dibeli / dibayarkan">✓</span>' : '';
+        rows += `<tr${cls}><td class="c">${j + 1}</td><td>${mark}${esc(it.desc)}</td><td class="r">${fmtVol(it.vol)}</td><td class="c">${esc(it.unit)}</td><td class="r">${fmt(it.price)}</td><td class="r">${fmt(itemTotal(it))}</td></tr>`;
       });
       rows += `<tr class="p-sub"><td></td><td colspan="4">Subtotal ${letter(i)}</td><td class="r">${fmt(c.secs[i])}</td></tr>`;
     });
@@ -2238,12 +2281,11 @@
     const rr = (label, val, cls = '') => `<tr class="${cls}"><td>${esc(label)}</td><td class="r">${rp(val)}</td></tr>`;
     let recap = p.sections.map((s, i) => rr(`${letter(i)}. ${s.name || 'Tanpa nama'}`, c.secs[i])).join('');
     if (c.laborTotal > 0 && c.matTotal > 0) {
-      recap += rr('Subtotal Material / Bahan', c.matTotal);
-      recap += rr('Subtotal Upah Tukang', c.laborTotal, 'p-labor');
+      recap += rr('Subtotal Material / Item', c.matTotal);
+      recap += rr('Subtotal Upah / Jasa', c.laborTotal, 'p-labor');
     }
     recap += rr('Total Pekerjaan', c.subtotal, 'p-total');
     if (num(p.contingency)) recap += rr(`Biaya tak terduga (${num(p.contingency)}%)`, c.cont);
-    if (num(p.profit)) recap += rr(`Jasa kontraktor (${num(p.profit)}%)`, c.profit);
     if (num(p.tax)) recap += rr(`PPN / Pajak (${num(p.tax)}%)`, c.tax);
     recap += rr('TOTAL ANGGARAN', c.total, 'p-total');
     recap += rr('DIBULATKAN', c.rounded, 'p-grand');
@@ -2262,7 +2304,7 @@
         <tr><td>Pemilik</td><td>: ${esc(p.owner || '-')}</td></tr>
         <tr><td>Lokasi</td><td>: ${esc(p.location || '-')}</td></tr>
         <tr><td>Tanggal</td><td>: ${esc(fmtDate(p.date))}</td></tr>
-        ${area > 0 ? `<tr><td>Luas bangunan</td><td>: ${fmtVol(area)} m²</td></tr>` : ''}
+        ${area > 0 ? `<tr><td>Luas area</td><td>: ${fmtVol(area)} m²</td></tr>` : ''}
       </table>
       <table class="p-table">
         <thead><tr><th style="width:6%">No</th><th>Uraian Pekerjaan</th><th style="width:9%">Volume</th><th style="width:8%">Satuan</th><th style="width:16%">Harga Satuan (Rp)</th><th style="width:17%">Jumlah (Rp)</th></tr></thead>
@@ -2272,13 +2314,13 @@
         <h3>REKAPITULASI</h3>
         <table class="p-table">${recap}</table>
         <p class="p-words">Terbilang: <b>${esc(terbilang(c.rounded))}</b></p>
-        ${area > 0 && c.total > 0 ? `<p>Biaya per m² bangunan: ± ${rp(c.total / area)}</p>` : ''}
+        ${area > 0 && c.total > 0 ? `<p>Biaya per m²: ± ${rp(c.total / area)}</p>` : ''}
       </div>
       <div class="p-sign">
         <div>Dibuat oleh,<div class="line">(.................................)</div></div>
         <div>Disetujui oleh,<div class="line">${esc(p.owner || '(.................................)')}</div></div>
       </div>
-      <p class="p-note">Harga satuan sudah termasuk bahan dan upah kecuali disebutkan lain. Dibuat dengan ER•AB (er-ab.jproject.id).</p>`;
+      <p class="p-note">Estimasi biaya dapat berubah mengikuti harga pasar dan kebutuhan di lapangan. Dibuat dengan ER•AB (er-ab.jproject.id).</p>`;
   }
 
   $('#btnPrint').addEventListener('click', () => { buildPrint(); window.print(); });
@@ -2352,12 +2394,12 @@
     {
       sel: '#infoCard',
       title: '1. Isi Info Proyek',
-      desc: 'Masukkan nama proyek, pemilik, lokasi, tanggal, dan luas bangunan. Info ini otomatis tampil di kop dokumen PDF & Excel.',
+      desc: 'Masukkan nama proyek, pemilik, lokasi, tanggal, dan luas area (opsional). Info ini otomatis tampil di kop dokumen PDF & Excel.',
     },
     {
       sel: '#btnGen',
       title: 'Generate RAB Otomatis',
-      desc: 'Tidak perlu mulai dari nol! Klik tombol ini untuk membuat rincian pekerjaan otomatis (bangun rumah, renovasi, tambah ruangan, pagar, atau kanopi).',
+      desc: 'Untuk proyek konstruksi & renovasi, klik tombol ini agar rincian pekerjaan otomatis terbentuk (bangun rumah, renovasi, tambah ruangan, pagar, atau kanopi).',
     },
     {
       sel: '#workCard',
