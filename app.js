@@ -235,7 +235,7 @@
       <label class="cell c-check" title="Tandai sudah dibeli / dibayarkan"><input type="checkbox" data-ifield="done"${it.done ? ' checked' : ''} aria-label="Tandai sudah dibeli atau dibayarkan"></label>
       <label class="cell c-desc"><span class="cell-label">Uraian pekerjaan</span><input data-ifield="desc" list="masterItemList" value="${esc(it.desc)}" placeholder="mis. Bibit tanaman, dekorasi, atau pilih dari master" aria-label="Uraian pekerjaan" autocomplete="off"></label>
       <label class="cell c-vol"><span class="cell-label">Volume</span><input data-ifield="vol" inputmode="decimal" value="${esc(it.vol)}" placeholder="0" aria-label="Volume" autocomplete="off"></label>
-      <label class="cell c-unit"><span class="cell-label">Satuan</span><input data-ifield="unit" list="unitList" value="${esc(it.unit)}" placeholder="m²" aria-label="Satuan" autocomplete="off"></label>
+      <label class="cell c-unit"><span class="cell-label">Satuan</span><input data-ifield="unit" value="${esc(it.unit)}" placeholder="m²" aria-label="Satuan" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"></label>
       <label class="cell c-price"><span class="cell-label">Harga satuan (Rp)</span><input data-ifield="price" inputmode="numeric" value="${it.price ? fmt(it.price) : ''}" placeholder="0" aria-label="Harga satuan dalam rupiah" autocomplete="off"></label>
       <div class="cell c-total"><span class="cell-label">Jumlah</span><output data-itotal>Rp 0</output></div>
       <button type="button" class="icon-btn danger c-del" data-act="del-item" title="Hapus item" aria-label="Hapus item">${ICON.x}</button>
@@ -553,6 +553,156 @@
   // Hitung ekspresi matematika saat meninggalkan kolom
   document.addEventListener('focusout', (e) => { commitCalc(e.target); });
 
+  // ---------- Dropdown Satuan (selalu tampilkan semua opsi saat dibuka) ----------
+  const unitPicker = document.createElement('div');
+  unitPicker.className = 'unit-picker';
+  unitPicker.id = 'unitPicker';
+  unitPicker.setAttribute('role', 'listbox');
+  unitPicker.setAttribute('aria-label', 'Pilih satuan');
+  unitPicker.hidden = true;
+  let activeUnitInput = null;
+  let unitFocusIdx = -1;
+
+  const isUnitInput = (el) => el instanceof HTMLInputElement && (el.dataset.ifield === 'unit' || el.dataset.mc === 'unit');
+  const getUnitOptions = () => [...document.querySelectorAll('#unitList option')].map((o) => o.value).filter(Boolean);
+
+  function positionUnitPicker() {
+    if (!activeUnitInput || unitPicker.hidden) return;
+    const r = activeUnitInput.getBoundingClientRect();
+    const minW = Math.max(r.width, 132);
+    const maxW = Math.min(200, window.innerWidth - 16);
+    const w = Math.min(Math.max(minW, r.width), maxW);
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    const spaceBelow = window.innerHeight - r.bottom - 10;
+    const estH = Math.min(240, unitPicker.scrollHeight || 220);
+
+    unitPicker.style.width = w + 'px';
+    unitPicker.style.left = left + 'px';
+    if (spaceBelow < Math.min(180, estH) && r.top > estH + 12) {
+      unitPicker.style.top = (r.top - estH - 4) + 'px';
+    } else {
+      unitPicker.style.top = (r.bottom + 4) + 'px';
+    }
+  }
+
+  function renderUnitPicker(filter = '') {
+    if (!activeUnitInput) return;
+    const q = filter.trim().toLowerCase();
+    const current = activeUnitInput.value.trim();
+    const all = getUnitOptions();
+    const list = q ? all.filter((u) => u.toLowerCase().includes(q)) : all;
+    unitFocusIdx = -1;
+
+    if (!list.length) {
+      unitPicker.innerHTML = `<div class="unit-picker-empty">Pakai satuan khusus: <b>${esc(filter.trim())}</b></div>`;
+    } else {
+      unitPicker.innerHTML = list.map((u) => {
+        const active = u.toLowerCase() === current.toLowerCase();
+        return `<button type="button" class="unit-opt${active ? ' active' : ''}" role="option" aria-selected="${active}" data-unit-val="${esc(u)}"><span>${esc(u)}</span>${active ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
+      }).join('');
+    }
+    positionUnitPicker();
+  }
+
+  function openUnitPicker(input, filter = '') {
+    if (activeUnitInput && activeUnitInput !== input) activeUnitInput.setAttribute('aria-expanded', 'false');
+    activeUnitInput = input;
+    const host = input.closest('dialog') || document.body;
+    if (unitPicker.parentNode !== host) host.appendChild(unitPicker);
+    unitPicker.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    renderUnitPicker(filter);
+  }
+
+  function closeUnitPicker() {
+    if (unitPicker.hidden) return;
+    unitPicker.hidden = true;
+    if (activeUnitInput) {
+      activeUnitInput.setAttribute('aria-expanded', 'false');
+      activeUnitInput = null;
+    }
+    unitFocusIdx = -1;
+  }
+
+  function applyUnitValue(val) {
+    if (!activeUnitInput) return;
+    const target = activeUnitInput;
+    target.value = val;
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    closeUnitPicker();
+    target.focus();
+  }
+
+  document.addEventListener('focusin', (e) => {
+    if (isUnitInput(e.target)) openUnitPicker(e.target, '');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (isUnitInput(e.target)) {
+      if (unitPicker.hidden || activeUnitInput !== e.target) openUnitPicker(e.target, '');
+      return;
+    }
+    if (!unitPicker.hidden && !unitPicker.contains(e.target)) closeUnitPicker();
+  });
+
+  document.addEventListener('input', (e) => {
+    if (activeUnitInput && e.target === activeUnitInput) {
+      if (unitPicker.hidden) openUnitPicker(activeUnitInput, activeUnitInput.value);
+      else renderUnitPicker(activeUnitInput.value);
+    }
+  });
+
+  document.addEventListener('focusout', (e) => {
+    if (isUnitInput(e.target)) {
+      setTimeout(() => {
+        if (document.activeElement !== activeUnitInput && !unitPicker.contains(document.activeElement)) {
+          closeUnitPicker();
+        }
+      }, 0);
+    }
+  });
+
+  unitPicker.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-unit-val]')) e.preventDefault();
+  });
+
+  unitPicker.addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-unit-val]');
+    if (opt) applyUnitValue(opt.dataset.unitVal);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (unitPicker.hidden || !activeUnitInput || e.target !== activeUnitInput) return;
+    const opts = [...unitPicker.querySelectorAll('.unit-opt')];
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeUnitPicker();
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!opts.length) return;
+      e.preventDefault();
+      if (unitFocusIdx >= 0 && opts[unitFocusIdx]) opts[unitFocusIdx].classList.remove('focus');
+      unitFocusIdx = e.key === 'ArrowDown'
+        ? (unitFocusIdx + 1) % opts.length
+        : (unitFocusIdx <= 0 ? opts.length - 1 : unitFocusIdx - 1);
+      opts[unitFocusIdx].classList.add('focus');
+      opts[unitFocusIdx].scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter' && unitFocusIdx >= 0 && opts[unitFocusIdx]) {
+      e.preventDefault();
+      e.stopPropagation();
+      applyUnitValue(opts[unitFocusIdx].dataset.unitVal);
+    }
+  });
+
+  window.addEventListener('resize', positionUnitPicker);
+  window.addEventListener('scroll', (e) => {
+    if (!unitPicker.hidden && !unitPicker.contains(e.target)) positionUnitPicker();
+  }, true);
+
   // Enter di kolom kalkulasi / item
   document.addEventListener('keydown', (e) => {
     const t = e.target;
@@ -853,7 +1003,7 @@
   function customMasterRowHTML(c) {
     return `<div class="master-custom-row" data-mcid="${c.id}">
       <input type="text" data-mc="label" value="${esc(c.label)}" placeholder="Nama bahan / upah, mis. Paku 7cm" autocomplete="off">
-      <input type="text" data-mc="unit" list="unitList" value="${esc(c.unit)}" placeholder="kg" autocomplete="off">
+      <input type="text" data-mc="unit" value="${esc(c.unit)}" placeholder="kg" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false">
       <input type="text" data-mc="price" inputmode="numeric" value="${c.price ? fmt(c.price) : ''}" placeholder="Harga (Rp)" autocomplete="off">
       <button type="button" class="icon-btn danger" data-mcdel title="Hapus item master" aria-label="Hapus item master">${ICON.x}</button>
     </div>`;
